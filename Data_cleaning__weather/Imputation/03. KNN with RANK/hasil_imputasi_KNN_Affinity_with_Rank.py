@@ -1,0 +1,79 @@
+import pandas as pd
+import numpy as np
+
+# ==========================
+# BACA FILE HASIL IMPUTASI
+# ==========================
+df = pd.read_excel("hasil_imputasi_KNN_Affinity.xlsx")
+
+# ==========================
+# DATA ACUAN FAKHRI (EVAP, HUJAN, SS, TEMP)
+# ==========================
+Fakhri = np.array([5, 37, 6, 27])
+
+# ==========================
+# FUNGSI PEARSON CORRELATION
+# ==========================
+def pearson_correlation(row):
+    # Vektor data baris (dalam urutan yang sama)
+    x = np.array([
+        row["EVAPORATION (mm)"],
+        row["Hujan (mm)"],
+        row["SS"],
+        row["TEMP"]
+    ])
+    # Matriks korelasi antara x dan Fakhri
+    corr_matrix = np.corrcoef(x, Fakhri)
+    r = corr_matrix[0, 1]
+    # Jika korelasi tidak terdefinisi (misal std=0), anggap 0
+    if np.isnan(r):
+        return 0.0
+    return r
+
+# Terapkan ke setiap baris
+df["Pearson_Correlation"] = df.apply(pearson_correlation, axis=1)
+
+# ==========================
+# KATEGORI BERDASARKAN KORELASI
+# ==========================
+def kategori_korelasi(r):
+    if r >= 0.75:
+        return "Sangat Tinggi"
+    elif r >= 0.50:
+        return "Tinggi"
+    elif r >= 0.25:
+        return "Sedang"
+    elif r >= 0.00:
+        return "Rendah"
+    else:
+        return "Sangat Rendah"
+
+df["Kategori"] = df["Pearson_Correlation"].apply(kategori_korelasi)
+
+# ==========================
+# REKAP
+# ==========================
+rekap = (
+    df["Kategori"]
+    .value_counts()
+    .reindex(
+        ["Sangat Tinggi", "Tinggi", "Sedang", "Rendah", "Sangat Rendah"],
+        fill_value=0
+    )
+)
+
+print("\n=== REKAP PEARSON CORRELATION ===")
+print(rekap)
+print("\nTotal Data =", len(df))
+
+# ==========================
+# SIMPAN
+# ==========================
+with pd.ExcelWriter("hasil_pearson_KNN.xlsx") as writer:
+    df.to_excel(writer, sheet_name="Hasil", index=False)
+    pd.DataFrame({
+        "Kategori": rekap.index,
+        "Jumlah Data": rekap.values
+    }).to_excel(writer, sheet_name="Rekap", index=False)
+
+print("\nFile tersimpan: hasil_pearson_KNN.xlsx")
